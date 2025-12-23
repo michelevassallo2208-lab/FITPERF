@@ -3,17 +3,25 @@ import { STANDARD_EXERCISES } from '../constants';
 
 const API_BASE = '/api';
 
-export const db = {
-  // --- USERS ---
-  getUsers: async (): Promise<User[]> => {
-    try {
-      const res = await fetch(`${API_BASE}/users`);
-      if (!res.ok) throw new Error('Failed to fetch users');
-      return await res.json();
-    } catch (e) {
-      console.error(e);
-      return [];
+const safeFetch = async (url: string, options?: RequestInit) => {
+  try {
+    const res = await fetch(url, options);
+    if (!res.ok) {
+        const text = await res.text();
+        console.error(`API Error ${res.status}: ${text}`);
+        return null;
     }
+    return await res.json();
+  } catch (e) {
+    console.error(`Fetch error for ${url}:`, e);
+    return null;
+  }
+};
+
+export const db = {
+  getUsers: async (): Promise<User[]> => {
+    const data = await safeFetch(`${API_BASE}/users`);
+    return data || [];
   },
 
   hasAdmin: async (): Promise<boolean> => {
@@ -22,66 +30,45 @@ export const db = {
   },
 
   saveUser: async (user: User) => {
-    const res = await fetch(`${API_BASE}/users`, {
+    await fetch(`${API_BASE}/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(user),
     });
-    if (!res.ok) throw new Error('Failed to save user');
   },
 
   updateUser: async (updatedUser: User) => {
-    const res = await fetch(`${API_BASE}/users`, {
+    await fetch(`${API_BASE}/users`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedUser),
     });
-    if (!res.ok) throw new Error('Failed to update user');
   },
 
   deleteUser: async (id: string) => {
-    const res = await fetch(`${API_BASE}/users?id=${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('Failed to delete user');
+    await fetch(`${API_BASE}/users?id=${id}`, { method: 'DELETE' });
   },
 
-  // --- PLANS ---
   getPlans: async (): Promise<WorkoutPlan[]> => {
-    try {
-      const res = await fetch(`${API_BASE}/plans`);
-      if (!res.ok) throw new Error('Failed to fetch plans');
-      return await res.json();
-    } catch (e) {
-      console.error(e);
-      return [];
-    }
+    const data = await safeFetch(`${API_BASE}/plans`);
+    return data || [];
   },
 
   savePlan: async (plan: WorkoutPlan) => {
-    const res = await fetch(`${API_BASE}/plans`, {
+    await fetch(`${API_BASE}/plans`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(plan),
     });
-    if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to save plan');
-    }
   },
 
   deletePlan: async (id: string) => {
-    const res = await fetch(`${API_BASE}/plans?id=${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('Failed to delete plan');
+    await fetch(`${API_BASE}/plans?id=${id}`, { method: 'DELETE' });
   },
 
-  // --- EXERCISES ---
   getCustomExercises: async (): Promise<Exercise[]> => {
-    try {
-      const res = await fetch(`${API_BASE}/exercises`);
-      if (!res.ok) return [];
-      return await res.json();
-    } catch (e) {
-      return [];
-    }
+    const data = await safeFetch(`${API_BASE}/exercises`);
+    return data || [];
   },
 
   saveCustomExercise: async (exercise: Exercise) => {
@@ -97,7 +84,6 @@ export const db = {
     return [...STANDARD_EXERCISES, ...custom];
   },
 
-  // --- HELPERS ---
   getPlanById: async (id: string): Promise<WorkoutPlan | undefined> => {
     const plans = await db.getPlans();
     return plans.find(p => p.id === id);
